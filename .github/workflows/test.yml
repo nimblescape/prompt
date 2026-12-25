@@ -4,8 +4,9 @@ name: Test
 # lowest Go that go.mod allows and with the newest Go. Windows only builds: the package is
 # not tested there.
 #
-# Each action is named by its full commit hash: a tag can move to other code later. The
-# checkout does not leave the token of the job on the disk.
+# The only action is named by its full commit hash: a tag can move to other code later. The
+# checkout does not leave the token of the job on the disk. Go comes from the go command of
+# the runner: it loads the wanted version and checks it with Go's checksum database.
 
 on:
   push:
@@ -24,17 +25,18 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        go: [go.mod, stable]
+        go: [lowest, newest]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
-          go-version-file: ${{ matrix.go == 'go.mod' && 'go.mod' || '' }}
-          cache: false
-      - run: test -z "$(gofmt -l .)"
+      - if: matrix.go == 'lowest'
+        run: go env -w GOTOOLCHAIN="go$(go list -m -f '{{.GoVersion}}')"
+      - if: matrix.go == 'newest'
+        run: go get toolchain@latest
+      - run: go version
+      # gofmt of the same version: only the go command switches to it by itself
+      - run: test -z "$("$(go env GOROOT)/bin/gofmt" -l .)"
       - run: go vet ./...
       - run: go test ./...
 
@@ -47,8 +49,5 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
-        with:
-          go-version: stable
-          cache: false
+      - run: go get toolchain@latest
       - run: GOOS=windows go vet ./...
