@@ -30,6 +30,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS' # this image has Go, but not in the PATH
+        run: ls -d "$RUNNER_TOOL_CACHE"/go/*/arm64/bin | tail -1 | tee -a "$GITHUB_PATH"
       - if: matrix.go == 'lowest'
         run: go env -w GOTOOLCHAIN="go$(go list -m -f '{{.GoVersion}}')"
       - if: matrix.go == 'newest'
